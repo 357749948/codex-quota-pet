@@ -11,6 +11,12 @@ The initial compatibility baseline is Codex desktop package **26.928.4866.0**. T
 
 Only one unambiguous visible pet is supported. Extreme perspective/glitch frames intentionally restore the original image. Other pets, macOS/Linux, ARM64, and headless/service sessions are outside the initial target.
 
+## v1.6.0 organization API grant estimate
+
+The operator configures the recurring USD grant and renewal day. The desktop app reads the organization Costs API for that UTC billing period. The tooltip shows the estimate immediately above the Codex credit balance. Monthly grant amounts and renewal dates come from local settings.
+
+On 2026-11-25 the live USD cost calculation rounded to the same cent as the active grant in the billing overview. The Windows tooltip exposed the estimate directly above the existing balance at 200% scaling. Offline checks covered short months, leap years, year rollover, multi-page totals, incomplete or repeated pages, currency validation and rendering. The backed-up upgrade retained the startup choice and one running instance.
+
 ## v1.5.2 companion-label compatibility
 
 Codex desktop package **26.1103.3517.0** exposes the Null Signal image as **“Null Signal 智能伙伴”**. Version 1.5.1 did not recognize that label, so it reported the pet as hidden and paused periodic quota reads. The observed transparent window and image bounds were available; this failure occurred before template initialization rather than during asset lookup.

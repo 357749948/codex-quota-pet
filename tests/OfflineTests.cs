@@ -23,6 +23,7 @@ internal static class OfflineTests
             QuotaService.RunSelfTests(); PetTracker.RunSelfTests(); OverlayLogic.RunSelfTests(); ScreenFrames.RunSelfTests();
             Console.WriteLine("PASS quota parsing, account changes, freshness, placement, template validation");
             HoverTests.Run();
+            ApiBudgetTests.Run();
             SyntheticMatcher();
             FontRendering();
             TooltipWindowTests.Run();

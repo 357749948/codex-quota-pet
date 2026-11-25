@@ -16,6 +16,8 @@
 # Local quota diagnostics and generated recognition data are never source assets.
 state.json
 state.json.tmp
+api-budget.json
+api-budget.json.*.tmp
 error.txt
 templates-*.json
 **/cache/

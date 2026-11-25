@@ -14,6 +14,7 @@ namespace CodexQuotaPet
         public string Title = "下次重置（北京时间）";
         public string Status = "";
         public List<HoverRow> Rows = new List<HoverRow>();
+        public HoverRow ApiBudgetRow;
         public HoverRow BalanceRow = new HoverRow { Label = "剩余额度", Value = "暂不可用" };
         public List<HoverRow> ResetCreditRows = new List<HoverRow>();
         public string ResetCreditNotice = "";
@@ -79,7 +80,7 @@ namespace CodexQuotaPet
             return null;
         }
 
-        public static HoverContent Content(QuotaSnapshot snapshot, DateTime utcNow)
+        public static HoverContent Content(QuotaSnapshot snapshot, DateTime utcNow, string apiBudget = null)
         {
             var content = new HoverContent();
             try { content.Status = OverlayLogic.Freshness(snapshot, utcNow); }
@@ -103,6 +104,7 @@ namespace CodexQuotaPet
                 }
             }
             if (content.Status.Length == 0 && content.Rows.Count == 0) content.Status = "暂无额度信息";
+            if (apiBudget != null) content.ApiBudgetRow = new HoverRow { Label = "API额度", Value = apiBudget };
             content.BalanceRow = BalanceContent(snapshot, utcNow);
             ResetCreditContent(content, snapshot, utcNow, beijingNow, hasBeijingNow);
             return content;

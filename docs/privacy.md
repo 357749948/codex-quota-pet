@@ -2,13 +2,17 @@
 
 ## Account and network
 
-The overlay starts its own `codex --no-daemon app-server --stdio` child process and uses account/rate-limit protocol calls. It uses the existing CLI login; the project does not ask for passwords or tokens, read login files directly, or modify Codex configuration. The CLI account can differ from the desktop app account.
+The overlay starts its own `codex --no-daemon app-server --stdio` child process and uses account/rate-limit protocol calls. It uses the existing CLI login; the overlay does not directly read Codex login files or modify Codex configuration. The CLI account can differ from the desktop app account.
 
 The child process performs the authenticated service requests needed to read quota. The overlay does not operate a server or send telemetry. It only shuts down the child process it created, not other Codex sessions.
 
-The hover tip displays quota reset times, remaining credit balance, available reset-credit counts and individual credit expiration times from the existing in-memory snapshot. Balance and credit details come from the same local `account/rateLimits/read` response as quota, with details requested during normal 60-second polling. There is no added HTTP client or dependency and no redemption operation. Hovering does not trigger additional account or network requests. Quota events without balance data do not renew its separate freshness timestamp, and quota events do not renew reset-credit freshness. Account changes and expired login clear the previous balance and credit data. No balance expiration is inferred or displayed.
+The hover tip displays quota reset times, remaining credit balance, available reset-credit counts and individual credit expiration times from the existing in-memory snapshot. Balance and credit details come from the same local `account/rateLimits/read` response as quota, with details requested during normal 60-second polling. Hovering does not trigger additional account or network requests. Quota events without balance data do not renew its separate freshness timestamp, and quota events do not renew reset-credit freshness. Account changes and expired login clear the previous balance and credit data. No balance expiration is inferred or displayed.
 
 Template preparation installs pinned Python packages into a repository-local virtual environment using pip. That installation contacts the configured package index. Normal quota reads contact the services used by Codex itself.
+
+## API organization costs
+
+The optional API estimate sends a read-only HTTPS request to the OpenAI organization costs endpoint when configured. Its authorization header uses the API organization key entered in the tray settings. The key is encrypted with Windows DPAPI for the current user in %LOCALAPPDATA%\\CodexQuotaPetData\\api-budget.json, alongside the grant amount and renewal day. The key is excluded from diagnostic output. Cost results are held in memory. The settings dialog can remove the saved key; uninstall otherwise preserves this user data directory. Never share the settings file or include it in a report.
 
 ## Screen region
 
@@ -41,7 +45,7 @@ Prefer a short error message with project, Windows, Codex, and display-scaling v
 
 ---
 
-额度、余额及重置次数、到期明细由本机 Codex CLI 子进程通过同一次 `account/rateLimits/read` 读取，使用 CLI 现有登录，可能与桌面账户不同。本项目没有自己的后台或遥测，不会直接读取登录文件，不增加 HTTP 客户端或外部依赖，也不提供消耗重置次数的操作。悬停提示复用已有数据，不增加查询；每分钟完整查询包含余额和重置明细，不含余额数据的额度事件不会把旧余额标记为刚更新，普通额度事件也不刷新重置明细的新鲜程度。账户切换或登录失效时清除旧余额和明细；不推算或显示余额到期时间。
+额度、余额及重置次数、到期明细由本机 Codex CLI 子进程通过同一次 `account/rateLimits/read` 读取，使用 CLI 现有登录，可能与桌面账户不同。本项目没有自己的后台或遥测，通过 CLI 现有登录读取。单独启用 API 额度后，程序用本机设置的组织密钥访问 OpenAI Costs API。该密钥由 Windows DPAPI 按当前用户加密保存在 api-budget.json 中，可在托盘设置中移除，请勿分享该文件。悬停提示复用已有数据，不增加查询；每分钟完整查询包含余额和重置明细，不含余额数据的额度事件不会把旧余额标记为刚更新，普通额度事件也不刷新重置明细的新鲜程度。账户切换或登录失效时清除旧余额和明细；不推算或显示余额到期时间。
 
 宠物矩形区域的图像仅在内存中用于识别，不保存或上传，锁屏时停止读取。该矩形可能包含部分桌面背景。程序每 100 毫秒读取鼠标位置和按键状态用于本机判断，不记录或上传鼠标移动历史。模板和诊断保存在本机，诊断含额度、十进制余额、无限额度标记及读取时间、重置次数、重置券到期时间及窗口位置，不包含重置明细的标识、标题或原始对象；公开前应检查脱敏。
 

@@ -4,7 +4,7 @@
 
 在 Codex 的 **Null Signal** 宠物脸部屏幕中显示剩余额度，用清晰的大字百分比覆盖原来的文字。显示层跟随宠物，鼠标可穿透，窗口按不激活、不获取键盘焦点的方式创建；难以可靠识别的动画帧会恢复原画面。实际验证范围见[兼容性记录](docs/compatibility.md)。
 
-这是非 OpenAI 官方项目，与 OpenAI 无隶属或背书关系。当前 `main` 源码版本为 **1.5.2**，兼容新版 Codex 的“Null Signal 智能伙伴”图像标签及相同宠物素材的重命名，包含悬停查看额度余额、周期重置时间、可用重置次数及逐条到期时间，保持每分钟刷新；[已发布的 v1.2.0](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0) 不含这些更新。两者均需自行构建；仓库不分发从 Codex 提取的素材原图、识别模板或可执行文件。
+这是非 OpenAI 官方项目，与 OpenAI 无隶属或背书关系。当前 `main` 源码版本为 **1.6.0**，兼容新版 Codex 的“Null Signal 智能伙伴”图像标签及相同宠物素材的重命名，可在悬浮提示中查看 API 额度估算、Codex 额度余额、周期重置时间、可用重置次数及逐条到期时间，保持每分钟刷新；[已发布的 v1.2.0](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0) 不含这些更新。两者均需自行构建；仓库不分发从 Codex 提取的素材原图、识别模板或可执行文件。
 
 ## 实际效果
 
@@ -31,7 +31,7 @@
 
 ## 从源码运行
 
-克隆仓库的 `main` 分支或下载该分支的源码归档，可构建含余额及重置明细提示、兼容新版图像标签与素材重命名的 1.5.2；旧版本 Release 中的归档仍对应其发布版本。在仓库根目录打开 PowerShell。以下命令的 `ExecutionPolicy Bypass` 只作用于该次 PowerShell 进程，不修改系统策略。
+克隆仓库的 `main` 分支或下载该分支的源码归档，可构建含余额及重置明细提示、兼容新版图像标签与素材重命名的 1.6.0；旧版本 Release 中的归档仍对应其发布版本。在仓库根目录打开 PowerShell。以下命令的 `ExecutionPolicy Bypass` 只作用于该次 PowerShell 进程，不修改系统策略。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
@@ -78,6 +78,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Uninstall.ps1
 
 安装位置是 `%LOCALAPPDATA%\CodexQuotaPet`，无需管理员权限。诊断和模板独立保存在 `%LOCALAPPDATA%\CodexQuotaPetData`。卸载只处理本程序拥有的安装文件和启动项，保留本地数据目录及不认识的用户文件，不修改 Codex 登录或配置。安装检测到不属于本程序的同名目录、链接或快捷方式时会停止并提示。
 
+## API 额度
+
+右键托盘图标，选择「设置 API 额度…」，输入每期发放的美元金额、每月发放日和该 API 组织的 Admin Key。保存后，提示框在「剩余额度」上方显示「API额度」。密钥可在同一窗口更换或移除。[组织 Admin keys](https://platform.openai.com/settings/organization/admin-keys)
+
+程序汇总从发放日 UTC 00:00 到查询时刻的全部组织美元消费，计算本期剩余赠额，显示到美分。短月份使用月末，下个月恢复原发放日。估算以所有本期消费都抵扣这一笔赠额为前提，且取决于平台入账进度。宠物可见时每分钟更新，也可点「立即刷新」。[OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)
+
 ## 显示与刷新规则
 
 - 屏幕显示一个百分比，优先显示周额度。鼠标停留在额度数字上约 **300 毫秒**，显示“下次重置（北京时间）”提示，列出实际返回的各个周期及其重置时间；也可在系统托盘查看。
@@ -121,6 +127,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test.ps1 -DesktopProbe
 
 这些检查不能替代实际悬停、拖动、隐藏、锁屏恢复和不同缩放的交互验收。悬停验收应核对返回的余额、周期时间、可用重置次数和每条到期时间，并确认提示显示时动画、宠物点击及键盘焦点正常。新增明细后仍需完整容纳提示；空间不足时隐藏，不缩小文字或截断。已验证项和限制见[兼容性记录](docs/compatibility.md)。
 
-程序只在内存中读取宠物所在屏幕区域，不保存或上传截图。上方的效果截图为单独准备的文档素材，并非程序自动生成或上传。额度、余额和重置次数由本机 Codex 子进程读取，不直接读取登录文件，也不新增 HTTP 客户端或外部依赖，没有本项目运营的后台或遥测服务。本地诊断含额度、余额、次数、重置券到期时间和窗口位置，分享前应检查脱敏。详见[数据处理说明](docs/privacy.md)。
+程序只在内存中读取宠物所在屏幕区域，不保存或上传截图。上方的效果截图为单独准备的文档素材，并非程序自动生成或上传。额度、余额和重置次数由本机 Codex 子进程读取，使用 CLI 的现有登录。启用 API 额度后，程序另向 OpenAI 查询组织成本，没有本项目运营的后台或遥测服务。本地诊断含额度、余额、次数、重置券到期时间和窗口位置，分享前应检查脱敏。详见[数据处理说明](docs/privacy.md)。
 
 报告问题时提供项目版本、Windows/Codex 版本、缩放比例及简短错误信息；不要提交登录文件、令牌、模板或私人桌面截图。开发与贡献见 [CONTRIBUTING](CONTRIBUTING.md)，安全问题见 [SECURITY](SECURITY.md)。

@@ -20,7 +20,7 @@ function Get-BuildEnvironment {
     $manifestPath = Join-Path $generated 'app.manifest'
     $manifest.Save($manifestPath)
     $references = @()
-    foreach ($assembly in @('System.dll', 'System.Core.dll', 'System.Web.Extensions.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll')) { $references += '/reference:' + (Join-Path $framework $assembly) }
+    foreach ($assembly in @('System.dll', 'System.Core.dll', 'System.Security.dll', 'System.Web.Extensions.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Xaml.dll')) { $references += '/reference:' + (Join-Path $framework $assembly) }
     foreach ($assembly in @('WindowsBase.dll', 'PresentationCore.dll', 'PresentationFramework.dll', 'UIAutomationClient.dll', 'UIAutomationTypes.dll')) { $references += '/reference:' + (Join-Path $framework ('WPF\' + $assembly)) }
     return @{ Compiler = $compiler; References = $references; VersionSource = $versionSource; Manifest = $manifestPath; Version = $version }
 }

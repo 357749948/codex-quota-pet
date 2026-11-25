@@ -59,6 +59,7 @@ namespace CodexQuotaPet
         {
             string key = content.Title + "\n" + content.Status;
             foreach (HoverRow row in content.Rows) key += "\n" + row.Label + "\t" + row.Value;
+            if (content.ApiBudgetRow != null) key += "\n--api-budget--" + content.ApiBudgetRow.Value;
             if (content.BalanceRow != null) key += "\n--balance--" + content.BalanceRow.Label + "\t" + content.BalanceRow.Value;
             key += "\n--credits--";
             foreach (HoverRow row in content.ResetCreditRows) key += "\n" + row.Label + "\t" + row.Value;
@@ -75,6 +76,7 @@ namespace CodexQuotaPet
                 _rows.Children.Add(new TextBlock { Text = content.Status, TextWrapping = TextWrapping.NoWrap });
             AddRows(content.Rows);
             _rows.Children.Add(new Border { Height = 1, Background = Brush("#46505F"), Margin = new Thickness(0, 8, 0, 6) });
+            if (content.ApiBudgetRow != null) AddRow(content.ApiBudgetRow);
             if (content.BalanceRow != null) AddRow(content.BalanceRow);
             AddRows(content.ResetCreditRows);
             if (!String.IsNullOrEmpty(content.ResetCreditNotice))

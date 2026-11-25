@@ -103,6 +103,7 @@ namespace CodexQuotaPet
         private readonly Application _app;
         private readonly EventWaitHandle _exit;
         private readonly QuotaService _quota = new QuotaService();
+        private readonly ApiBudgetReader _apiBudget = new ApiBudgetReader();
         private readonly PetTracker _tracker = new PetTracker();
         private readonly ScreenTracker _screen = new ScreenTracker();
         private readonly QuotaWindowView _window = new QuotaWindowView();
@@ -152,7 +153,11 @@ namespace CodexQuotaPet
             SystemEvents.PowerModeChanged += PowerChanged;
             SystemEvents.SessionSwitch += SessionChanged;
             _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-            _timer.Tick += delegate { UpdateSession(); Update(); };
+            _timer.Tick += delegate {
+                UpdateSession();
+                if (_sessionUnlocked && _anchor != null && _anchor.Visible) _apiBudget.Tick(DateTime.UtcNow, false);
+                Update();
+            };
             _timer.Start();
             _hoverTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
             _hoverTimer.Tick += delegate { UpdateHover(); };
@@ -177,10 +182,21 @@ namespace CodexQuotaPet
             _details = new Forms.ToolStripMenuItem("查看额度与重置时间");
             _details.Click += delegate { ShowDetails(); };
             var refresh = new Forms.ToolStripMenuItem("立即刷新");
-            refresh.Click += delegate { _quota.Refresh(); };
+            refresh.Click += delegate { _quota.Refresh(); _apiBudget.Tick(DateTime.UtcNow, true); };
+            var budgetSettings = new Forms.ToolStripMenuItem("设置 API 额度…");
+            budgetSettings.Click += delegate
+            {
+                var dialog = new ApiBudgetDialog(_apiBudget.Settings);
+                if (dialog.ShowDialog() == true)
+                {
+                    _apiBudget.Configure(dialog.Saved);
+                    _apiBudget.Tick(DateTime.UtcNow, true);
+                    Update();
+                }
+            };
             var quit = new Forms.ToolStripMenuItem("退出额度显示层");
             quit.Click += delegate { _app.Shutdown(); };
-            menu.Items.Add(_status); menu.Items.Add(_details); menu.Items.Add(refresh);
+            menu.Items.Add(_status); menu.Items.Add(_details); menu.Items.Add(refresh); menu.Items.Add(budgetSettings);
             menu.Items.Add(new Forms.ToolStripSeparator()); menu.Items.Add(quit);
             _tray = new Forms.NotifyIcon { Text = "Codex 宠物额度", Icon = CreateIcon(), ContextMenuStrip = menu, Visible = true };
             _tray.DoubleClick += delegate { ShowDetails(); };
@@ -245,7 +261,8 @@ namespace CodexQuotaPet
             bool show = _hover.Update(eligible, _screenMatch, a, _pointerX, _pointerY, _pointerButton, now);
             if (show)
             {
-                _tooltip.Render(HoverLogic.Content(_snapshot, DateTime.UtcNow));
+                DateTime utcNow = DateTime.UtcNow;
+                _tooltip.Render(HoverLogic.Content(_snapshot, utcNow, _apiBudget.Display(utcNow)));
                 _tooltipPlacement = HoverLogic.Place(a, _tooltip.MeasuredWidth, _tooltip.MeasuredHeight);
                 show = _tooltipPlacement != null;
             }
@@ -352,6 +369,7 @@ namespace CodexQuotaPet
             SystemEvents.PowerModeChanged -= PowerChanged;
             SystemEvents.SessionSwitch -= SessionChanged;
             if (_exitWait != null) _exitWait.Unregister(null);
+            _apiBudget.Dispose();
             _screen.Dispose(); _tracker.Dispose(); _quota.Dispose();
             if (_tray != null) { _tray.Visible = false; _tray.Icon.Dispose(); _tray.Dispose(); }
             _window.Hide(); WriteState(true); _window.Close();
