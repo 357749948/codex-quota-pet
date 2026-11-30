@@ -11,6 +11,12 @@ The initial compatibility baseline is Codex desktop package **26.928.4866.0**. T
 
 Only one unambiguous visible pet is supported. Extreme perspective/glitch frames intentionally restore the original image. Other pets, macOS/Linux, ARM64, and headless/service sessions are outside the initial target.
 
+## v1.6.1 API grant confirmation
+
+The tooltip uses a dated billing balance when one has been recorded for the current billing cycle. Cost estimation requires confirmation that the current grant has arrived. At rollover the display waits for a new check. Settings from 1.6.0 retain their grant amount, renewal day and key and start in the waiting state.
+
+Regression tests cover the rollover with no new grant, recorded negative and zero balances, and the dated balance in the hover layout. A local upgrade matched the recorded balance to the billing overview.
+
 ## v1.6.0 organization API grant estimate
 
 The operator configures the recurring USD grant and renewal day. The desktop app reads the organization Costs API for that UTC billing period. The tooltip shows the estimate immediately above the Codex credit balance. Monthly grant amounts and renewal dates come from local settings.

@@ -67,7 +67,7 @@ internal static class TooltipWindowTests
                 new ResetCredit { ExpiresAtUtc = now.AddYears(1) },
                 new ResetCredit(), new ResetCredit { NeverExpires = true }
             } };
-        const string apiValue = "约 US$146.80";
+        const string apiValue = "-US$12.34（账单 01-01 08:00）";
         tip.Render(HoverLogic.Content(snapshot, now, apiValue));
         double detailHeight = tip.Height;
         var border = (Border)tip.Content;
@@ -79,7 +79,7 @@ internal static class TooltipWindowTests
         Require(rows.Children.Count == countIndex + 1 + snapshot.ResetCredits.Credits.Count, "title, periods, divider, balance, count and every detail are rendered");
         var divider = rows.Children[dividerIndex] as Border;
         Require(((Run)((TextBlock)rows.Children[apiIndex]).Inlines.FirstInline).Text == "API额度：" &&
-            ((Run)((TextBlock)rows.Children[apiIndex]).Inlines.LastInline).Text == apiValue, "API estimate is directly above the Codex balance");
+            ((Run)((TextBlock)rows.Children[apiIndex]).Inlines.LastInline).Text == apiValue, "recorded API balance is directly above the Codex balance");
         Require(divider != null && divider.Height == 1 && divider.Background != null, "real thin line separates period dates from credits");
         Require(((Run)((TextBlock)rows.Children[balanceIndex]).Inlines.FirstInline).Text == "剩余额度：" &&
             ((Run)((TextBlock)rows.Children[balanceIndex]).Inlines.LastInline).Text == "12,345.68", "Codex balance follows API quota and precedes reset-credit count");

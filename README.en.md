@@ -4,7 +4,7 @@
 
 Display remaining Codex quota as large digits inside the **Null Signal** pet's face screen. The overlay follows the pet and allows mouse input through; its window uses non-activating, non-focusable settings. Unsupported or uncertain animation frames show the original pet instead. See [compatibility](docs/compatibility.md) for the actual validation scope.
 
-This is an unofficial project, not affiliated with or endorsed by OpenAI. The current `main` source version is **1.6.0**, supporting the newer “Null Signal 智能伙伴” image label and renamed but unchanged pet assets, with hover tips for the API grant estimate, Codex credit balance, quota resets, available reset credits and individual expiration times, retaining one-minute polling; the [published v1.2.0 release](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0) does not include these changes. Both require a local build. The repository does not distribute original assets extracted from Codex, recognition templates, or application binaries.
+This is an unofficial project unaffiliated with OpenAI. The current `main` source version is **1.6.1**. It supports the “Null Signal 智能伙伴” image label and renamed pet assets. The hover tip shows API credit information, Codex credit balance, quota resets, available reset credits and their expiration times. Codex data refreshes once a minute. Build from `main` for these features. [v1.2.0 source release](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0)
 
 ## In use
 
@@ -31,7 +31,7 @@ These separate captures come from earlier desktop validation: the quota display 
 
 ## Build and run
 
-Clone `main` or download its source archive to build 1.6.0 with credit balance, reset-credit details, the newer image label and renamed-asset compatibility. Archives attached to earlier releases still contain their respective versions. Open PowerShell in the repository root:
+Clone `main` or download its source archive to build 1.6.1. Open PowerShell in the repository root.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
@@ -76,11 +76,11 @@ The installer reads `dist` by default; `-SourceDirectory` selects another build 
 
 Installation uses `%LOCALAPPDATA%\CodexQuotaPet`, without administrator access. Diagnostics and templates use the separate `%LOCALAPPDATA%\CodexQuotaPetData` directory. Uninstall removes owned installed files and its startup shortcut, preserves that data directory and unknown user files, and does not change Codex login or configuration. Installation leaves conflicting unowned paths, links, or shortcuts intact with an error.
 
-## API grant estimate
+## API credit balance
 
-Right-click the tray icon and choose “设置 API 额度…” to enter the monthly USD grant, renewal day and an Admin API key for the organization receiving the grant. The tip shows “API额度” immediately above the Codex credit balance. Replace or remove the key from the same dialog. [Manage organization Admin keys](https://platform.openai.com/settings/organization/admin-keys)
+Right-click the tray icon, choose “设置 API 额度…” and enter the monthly grant and renewal day. Use “打开 OpenAI 账单总览” to check the balance. Choose “记录账单实际余额” to record it. The tip shows the recorded amount and time above the Codex balance. It prompts for a new check when the next period starts. [OpenAI billing overview](https://platform.openai.com/settings/organization/billing/overview)
 
-The estimate subtracts all organization USD costs reported since 00:00 UTC on the grant day from the monthly allowance, bounded between zero and the allowance. Short months use their last day; the next month uses the original renewal day. It assumes the period’s spend draws on this one grant and reflects reporting delays. Reads run once per minute while the pet is visible, or on manual refresh. [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)
+After checking that this period’s grant has arrived, you can enable an estimate with the organization’s Admin API key. It subtracts reported USD costs since 00:00 UTC on the configured grant day, assuming this grant covers the period’s spend. Short months use their last day. The original renewal day resumes the following month. The estimate updates once per minute while the pet is visible and on manual refresh. [OpenAI Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs)
 
 ## Behavior
 
@@ -125,6 +125,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test.ps1 -DesktopProbe
 
 These checks do not replace hovering, dragging, hiding, lock/unlock, or mixed-DPI desktop validation. Hover validation should compare returned balance, quota reset times, the available reset-credit count and every expiration time, and confirm animation, pet clicks, and typing focus remain correct. The expanded tip must fit in full; if it cannot, it hides instead of shrinking text or truncating rows. See [compatibility](docs/compatibility.md) for recorded results and limits.
 
-Pet-region images stay in memory; the app does not save or upload screenshots. The examples above were prepared separately for documentation, not automatically generated or uploaded by the app. The local Codex process reads quota, balance and reset credits, using its existing login. When configured, the API grant estimate separately queries OpenAI for organization costs. There is no project-operated server or telemetry. Local diagnostics include quota, balance, credit counts, reset-credit expiration times, and window positions; review them before sharing. See [data handling](docs/privacy.md).
+Pet-region images stay in memory; the app does not save or upload screenshots. The examples above were prepared separately for documentation, not automatically generated or uploaded by the app. The local Codex process reads quota, balance and reset credits, using its existing login. After the current grant is confirmed and cost estimation is enabled, the app queries OpenAI for organization costs. There is no project-operated server or telemetry. Local diagnostics include quota, balance, credit counts, reset-credit expiration times, and window positions; review them before sharing. See [data handling](docs/privacy.md).
 
 Reports should include project, Windows, and Codex versions, display scaling, and a short redacted error. Do not submit login files, tokens, templates, or private desktop screenshots. See [contributing](CONTRIBUTING.md) and [security reporting](SECURITY.md).

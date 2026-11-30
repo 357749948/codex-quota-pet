@@ -17,6 +17,9 @@ namespace CodexQuotaPet
         public decimal MonthlyUsd { get; set; }
         public int RenewalDayUtc { get; set; }
         public string ProtectedKey { get; set; }
+        public long? CheckedAtUnix { get; set; }
+        // A recorded dashboard amount takes precedence over a confirmed grant estimate.
+        public decimal? CheckedBalanceUsd { get; set; }
 
         internal static string FilePath { get { return Path.Combine(Program.DataDirectory, "api-budget.json"); } }
 
@@ -25,6 +28,24 @@ namespace CodexQuotaPet
             if (MonthlyUsd <= 0 || MonthlyUsd > 1000000000m || MonthlyUsd != Decimal.Round(MonthlyUsd, 2) ||
                 RenewalDayUtc < 1 || RenewalDayUtc > 31)
                 throw new InvalidDataException("Invalid allowance or renewal day");
+            if (CheckedBalanceUsd.HasValue && (!CheckedAtUnix.HasValue || !ValidDashboardBalance(CheckedBalanceUsd.Value)))
+                throw new InvalidDataException("Invalid dashboard balance");
+        }
+
+        internal static bool ValidDashboardBalance(decimal value)
+        {
+            return value >= -1000000000m && value <= 1000000000m && value == Decimal.Round(value, 2);
+        }
+
+        internal bool CheckedThisCycle(DateTime now)
+        {
+            return CheckedAtUnix.HasValue && CheckedAtUnix.Value <= ApiCosts.Unix(now) &&
+                CheckedAtUnix.Value >= ApiCosts.Unix(ApiCosts.CycleStart(now, RenewalDayUtc));
+        }
+
+        internal bool CanEstimate(DateTime now)
+        {
+            return CheckedThisCycle(now) && !CheckedBalanceUsd.HasValue && !String.IsNullOrEmpty(ProtectedKey);
         }
 
         internal static ApiBudgetSettings Load()
@@ -83,7 +104,12 @@ namespace CodexQuotaPet
         internal static string Remaining(decimal grant, decimal spent)
         {
             decimal remaining = grant - Math.Min(grant, Math.Max(0m, spent));
-            return "US$" + remaining.ToString("#,0.00", CultureInfo.InvariantCulture);
+            return FormatUsd(remaining);
+        }
+
+        internal static string FormatUsd(decimal amount)
+        {
+            return (amount < 0 ? "-US$" : "US$") + Math.Abs(amount).ToString("#,0.00", CultureInfo.InvariantCulture);
         }
 
         internal static decimal Read(DateTime start, DateTime end, string key, CancellationToken cancel)
@@ -171,7 +197,7 @@ namespace CodexQuotaPet
         private decimal spend;
         private string status = "未设置";
 
-        internal ApiBudgetReader()
+        internal void LoadFromDisk()
         {
             try { Configure(ApiBudgetSettings.Load()); }
             catch (Exception) { status = "设置不可用"; }
@@ -188,7 +214,7 @@ namespace CodexQuotaPet
         internal void Tick(DateTime now, bool force)
         {
             var settings = Settings;
-            if (settings == null || String.IsNullOrEmpty(settings.ProtectedKey) || active != null) return;
+            if (settings == null || !settings.CanEstimate(now) || active != null) return;
             DateTime cycle = ApiCosts.CycleStart(now, settings.RenewalDayUtc);
             if (!force && now < nextAttempt && cycle == attemptedCycle) return;
             attemptedCycle = cycle;
@@ -212,9 +238,9 @@ namespace CodexQuotaPet
                 }
                 catch (WebException e)
                 {
-                    if (active != request) return;
                     using (var response = e.Response as HttpWebResponse)
                     {
+                        if (active != request) return;
                         bool denied = response != null && (response.StatusCode == HttpStatusCode.Forbidden || response.StatusCode == HttpStatusCode.Unauthorized);
                         bool limited = response != null && (int)response.StatusCode == 429;
                         status = denied ? "请检查密钥权限" : limited ? "查询限频" : "查询失败";
@@ -235,16 +261,19 @@ namespace CodexQuotaPet
         {
             var settings = Settings;
             if (settings == null) return status;
-            DateTime cycle = ApiCosts.CycleStart(now, settings.RenewalDayUtc);
-            if (!String.IsNullOrEmpty(settings.ProtectedKey))
+            if (!settings.CheckedThisCycle(now)) return "待核对到账";
+            if (settings.CheckedBalanceUsd.HasValue)
             {
-                if (sampleCycle != cycle || lastRead == DateTime.MinValue)
-                    return String.IsNullOrEmpty(status) ? "待查询" : status;
-                if (!String.IsNullOrEmpty(status)) return status;
-                if (now - lastRead >= TimeSpan.FromSeconds(90)) return "待更新";
-                return "约 " + ApiCosts.Remaining(settings.MonthlyUsd, spend);
+                var checkedAt = DateTimeOffset.FromUnixTimeSeconds(settings.CheckedAtUnix.Value).ToOffset(TimeSpan.FromHours(8));
+                return ApiCosts.FormatUsd(settings.CheckedBalanceUsd.Value) + "（账单 " +
+                    checkedAt.ToString("MM-dd HH:mm", CultureInfo.InvariantCulture) + "）";
             }
-            return "待配置密钥";
+            if (!settings.CanEstimate(now)) return "待配置密钥";
+            DateTime cycle = ApiCosts.CycleStart(now, settings.RenewalDayUtc);
+            if (!String.IsNullOrEmpty(status)) return status;
+            if (sampleCycle != cycle || lastRead == DateTime.MinValue) return "待查询";
+            if (now - lastRead >= TimeSpan.FromSeconds(90)) return "待更新";
+            return "约 " + ApiCosts.Remaining(settings.MonthlyUsd, spend);
         }
 
         public void Dispose()

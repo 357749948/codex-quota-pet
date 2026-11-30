@@ -133,6 +133,7 @@ namespace CodexQuotaPet
         public void Start()
         {
             Directory.CreateDirectory(Program.DataDirectory);
+            _apiBudget.LoadFromDisk();
             _snapshot = _quota.Current;
             _quota.Changed += delegate(QuotaSnapshot q) { Dispatch(delegate { _snapshot = q; Update(); }); };
             _screen.Changed += delegate(ScreenMatch match) { Dispatch(delegate { _screenMatch = match; Update(); }); };
@@ -295,6 +296,8 @@ namespace CodexQuotaPet
             text.AppendLine(_snapshot != null && _snapshot.LastSuccessUtc.HasValue ? "上次更新：" + OverlayLogic.Beijing(_snapshot.LastSuccessUtc.Value).ToString("HH:mm:ss") + "（北京时间）" : "尚未成功读取额度。");
             string freshness = OverlayLogic.Freshness(_snapshot, DateTime.UtcNow);
             if (freshness.Length > 0) text.AppendLine(freshness);
+            if (_apiBudget.Settings != null)
+                text.AppendLine("API额度：" + _apiBudget.Display(DateTime.UtcNow));
             if (_snapshot != null && !string.IsNullOrEmpty(_snapshot.Error)) text.AppendLine(_snapshot.Error);
             text.AppendLine("模板状态：" + ScreenFrames.TemplateStatus);
             if (!ScreenFrames.IsReady) text.AppendLine("请在源码目录运行 prepare-templates.ps1；生成后程序会自动重试。");
@@ -338,6 +341,7 @@ namespace CodexQuotaPet
                     { "tooltipVisible", _tooltip.IsVisible }, { "tooltipHwnd", _tooltip.Handle.ToInt64() },
                     { "tooltipExtendedStyle", Native.GetExStyle(_tooltip.Handle) }, { "tooltipBounds", _tooltipPlacement },
                     { "pet", _anchor }, { "quota", _snapshot },
+                    { "apiBudgetDisplay", _apiBudget.Display(DateTime.UtcNow) },
                     { "displayMode", "robot-screen" }, { "sessionUnlocked", _sessionUnlocked },
                     { "templateStatus", ScreenFrames.TemplateStatus },
                     { "screenFrame", _screenMatch == null || _screenMatch.Frame == null ? (object)null : _screenMatch.Frame.Index },

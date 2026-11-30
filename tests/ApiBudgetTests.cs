@@ -34,6 +34,7 @@ internal static class ApiBudgetTests
         Require(ApiCosts.Remaining(5m, 9m) == "US$0.00", "exhausted grant");
         Require(ApiCosts.Remaining(5m, -2m) == "US$5.00", "adjustment cannot exceed grant");
         Require(ApiCosts.Remaining(5m, Decimal.MinValue) == "US$5.00", "large adjustment still displays safely");
+        CheckGrantRollover();
         foreach (string broken in new[] { "{}", first, second.Replace("usd", "eur"), second.Replace("2.01", "null"), second.Replace("2.01", "\"2.01\""), first.Replace("\"more\"", "null") })
         {
             bool rejected = false;
@@ -41,6 +42,29 @@ internal static class ApiBudgetTests
             catch (InvalidDataException) { rejected = true; }
             Require(rejected, "incomplete or non-USD read cannot publish a partial balance");
         }
-        Console.WriteLine("PASS API billing cycles, full paginated USD costs, zero spend and invalid responses");
+        Console.WriteLine("PASS API grant confirmation, dashboard balance, billing cycles and full paginated USD costs");
+    }
+
+    private static void CheckGrantRollover()
+    {
+        DateTime previousCycle = Utc(2025, 10, 30);
+        DateTime newCycle = Utc(2025, 11, 30);
+        var settings = new ApiBudgetSettings { MonthlyUsd = 200m, RenewalDayUtc = 30, ProtectedKey = "fixture" };
+        using (var reader = new ApiBudgetReader())
+        {
+            reader.Configure(settings);
+            Require(!settings.CanEstimate(newCycle) && reader.Display(newCycle) == "待核对到账",
+                "upgraded settings do not treat a zero cost period as a funded grant");
+            settings.CheckedAtUnix = ApiCosts.Unix(previousCycle);
+            Require(settings.CanEstimate(previousCycle) && !settings.CanEstimate(newCycle) &&
+                reader.Display(newCycle) == "待核对到账", "a grant confirmation expires at rollover");
+            settings.CheckedAtUnix = ApiCosts.Unix(newCycle);
+            settings.CheckedBalanceUsd = -12.34m;
+            Require(!settings.CanEstimate(newCycle) && reader.Display(newCycle) == "-US$12.34（账单 11-30 08:00）",
+                "a dated negative dashboard balance takes precedence over the estimate");
+            settings.CheckedBalanceUsd = 0m;
+            Require(reader.Display(newCycle) == "US$0.00（账单 11-30 08:00）", "a recorded zero is shown as a balance");
+            Require(reader.Display(newCycle.AddMonths(1)) == "待核对到账", "dashboard snapshot does not carry into the next cycle");
+        }
     }
 }
