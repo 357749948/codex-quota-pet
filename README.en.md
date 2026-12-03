@@ -4,7 +4,7 @@
 
 Display remaining Codex quota as large digits inside the **Null Signal** pet's face screen. The overlay follows the pet and allows mouse input through; its window uses non-activating, non-focusable settings. Unsupported or uncertain animation frames show the original pet instead. See [compatibility](docs/compatibility.md) for the actual validation scope.
 
-This is an unofficial project unaffiliated with OpenAI. The current `main` source version is **1.6.1**. It supports the “Null Signal 智能伙伴” image label and renamed pet assets. The hover tip shows API credit information, Codex credit balance, quota resets, available reset credits and their expiration times. Codex data refreshes once a minute. Build from `main` for these features. [v1.2.0 source release](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0)
+This is an unofficial project unaffiliated with OpenAI. The current `main` source version is **1.6.2**, with support for the split pet asset archive. The hover tip shows API credit information, Codex credit balance, quota resets, available reset credits and their expiration times. Codex data refreshes once a minute. Build from `main` for these features. [v1.2.0 source release](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0)
 
 ## In use
 
@@ -31,7 +31,7 @@ These separate captures come from earlier desktop validation: the quota display 
 
 ## Build and run
 
-Clone `main` or download its source archive to build 1.6.1. Open PowerShell in the repository root.
+Clone `main` or download its source archive to build 1.6.2. Open PowerShell in the repository root.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
@@ -40,15 +40,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\test.ps1
 Start-Process .\dist\CodexQuotaPet.exe
 ```
 
-`ExecutionPolicy Bypass` applies only to each command's PowerShell process, without changing system policy. Build output goes to `dist`. The preparation script uses an isolated `.venv`, installs pinned dependencies, reads the local Codex `app.asar`, and creates a local template cache. It does not modify Codex or write original sprite images into the repository.
+`ExecutionPolicy Bypass` applies only to each command's PowerShell process. Build output goes to `dist`. The preparation script installs pinned dependencies in an isolated `.venv`, reads the local Codex `webview.asar` or `app.asar`, and creates a local template cache.
 
 To override discovery:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\prepare-templates.ps1 -CodexPath 'C:\path\to\Codex\app.asar' -PythonPath 'C:\path\to\python.exe'
+powershell -NoProfile -ExecutionPolicy Bypass -File .\prepare-templates.ps1 -CodexPath 'C:\path\to\Codex' -PythonPath 'C:\path\to\python.exe'
 ```
 
-`-CodexPath` accepts the desktop install directory, `Codex.exe`, or `app.asar`. `-PythonPath` selects Python 3.13 x64; the default tries `py -3.13`, then `python`. `-SkipDependencyInstall` requires an existing virtual environment with the exact pinned versions.
+`-CodexPath` accepts the desktop install directory, the desktop executable, or an explicit `webview.asar` or `app.asar` archive. `-PythonPath` selects Python 3.13 x64. The default tries `py -3.13`, then `python`. `-SkipDependencyInstall` requires an existing virtual environment with the exact pinned versions.
 
 CLI discovery first checks `CODEX_QUOTA_PET_CODEX_PATH`, then PATH, then known installation locations. Set the override to the native **CLI executable**, not the desktop app:
 
@@ -105,7 +105,7 @@ Right-click the tray icon to refresh, inspect details, or quit. Windows may plac
 
 Templates are generated only on the user's computer under `%LOCALAPPDATA%\CodexQuotaPetData\cache`. They record the asset fingerprint, generator version, and format version. Only the tested Null Signal fingerprint is supported; the same pet name does not imply compatibility with every Codex build.
 
-Version 1.5.1 supports both legacy asset names and newer Codex builds that use hashed filenames. If the legacy name is absent, the application and template generator use a bounded scan to find the exact supported SHA-256. Renaming does not permit arbitrary new artwork, and unchanged assets can continue using the existing template cache.
+The runtime and template generator prefer `webview.asar` when present and use `app.asar` for older installations. They look for a unique match to the supported SHA-256 among named Null Signal sprites. If there are no named sprites, they search packed WebP entries within fixed limits. The existing template works when the verified sprite bytes match.
 
 If a Codex update causes a missing/mismatched-template status, run `prepare-templates.ps1`. The overlay reloads the cache automatically; restarting it is also fine. An unknown asset requires a compatibility update. Do not override fingerprint checks or reuse an incompatible template.
 

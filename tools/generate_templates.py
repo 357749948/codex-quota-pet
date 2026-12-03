@@ -196,7 +196,7 @@ def write_cache(document):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--codex-path", required=True, help="Desktop install directory, executable or app.asar")
+    parser.add_argument("--codex-path", required=True, help="Desktop install directory, executable, webview.asar or app.asar")
     args = parser.parse_args()
     try:
         _, content = read_sprite(find_archive(args.codex_path), expected_hash=next(iter(SUPPORTED_SHA256)))

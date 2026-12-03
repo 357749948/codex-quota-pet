@@ -10,8 +10,12 @@ MAX_SCAN_ASSETS = 4096
 MAX_SCAN_BYTES = 128 * 1024 * 1024
 
 
+def _is_packed_asset(item):
+    return "link" not in item and "files" not in item and item.get("unpacked", False) is False
+
+
 def _packed_range(item, header_size, archive_size):
-    if not isinstance(item, dict) or item.get("unpacked") or "link" in item or "files" in item:
+    if not isinstance(item, dict) or not _is_packed_asset(item):
         raise ValueError("Sprite must be a packed regular ASAR entry")
     size = item.get("size")
     offset = item.get("offset")
@@ -33,7 +37,10 @@ def _read_entry(stream, absolute, size):
     return content
 
 
-def read_sprite(archive, expected_hash=None):
+def read_sprite(archive, expected_hash):
+    if (not isinstance(expected_hash, str) or len(expected_hash) != 64 or
+            any(character not in "0123456789abcdef" for character in expected_hash)):
+        raise ValueError("Invalid expected sprite fingerprint")
     archive = Path(archive)
     with archive.open("rb") as stream:
         prefix = stream.read(16)
@@ -48,28 +55,18 @@ def read_sprite(archive, expected_hash=None):
             raise ValueError("Truncated ASAR JSON")
         header = json.loads(raw.decode("utf-8"))
         assets = header["files"]["webview"]["files"]["assets"]["files"]
-        matches = [(name, item) for name, item in assets.items()
-                   if name.startswith("null-signal-spritesheet-") and name.endswith(".webp")]
+        named = {name: item for name, item in assets.items()
+                 if name.startswith("null-signal-spritesheet-") and name.endswith(".webp")}
         archive_size = archive.stat().st_size
-        if len(matches) > 1:
-            raise ValueError("Expected exactly one Null Signal sprite")
-        if matches:
-            name, item = matches[0]
-            return name, _read_entry(stream, *_packed_range(item, header_size, archive_size))
-        if expected_hash is None:
-            raise ValueError("Expected exactly one Null Signal sprite")
-        if (not isinstance(expected_hash, str) or len(expected_hash) != 64 or
-                any(character not in "0123456789abcdef" for character in expected_hash)):
-            raise ValueError("Invalid expected sprite fingerprint")
 
-        # Recent packages use content-hashed names. Search only this bounded
-        # image directory, and accept only the already-supported content hash.
+        # Named sprites can include several sizes. Match only the supported
+        # fingerprint. Search all packed WebPs only when names are hashed.
         candidates = []
         total_bytes = 0
-        for name, item in assets.items():
+        for name, item in (named or assets).items():
             if not name.endswith(".webp"):
                 continue
-            if isinstance(item, dict) and (item.get("unpacked") or "link" in item or "files" in item):
+            if not named and isinstance(item, dict) and not _is_packed_asset(item):
                 continue
             absolute, size = _packed_range(item, header_size, archive_size)
             candidates.append((name, absolute, size))
@@ -91,14 +88,20 @@ def read_sprite(archive, expected_hash=None):
 
 
 def find_archive(location):
-    """Accept app.asar, Codex.exe, or the package/app directory, without recursion."""
+    """Accept an explicit ASAR, desktop executable, or installation directory."""
     path = Path(location).expanduser().resolve(strict=True)
+    names = ("webview.asar", "app.asar")
     if path.is_file():
-        if path.name.lower() == "app.asar":
+        if path.name.lower() in names:
             return path
         path = path.parent
-    candidates = [path / "resources" / "app.asar", path / "app" / "resources" / "app.asar"]
-    found = [candidate for candidate in candidates if candidate.is_file()]
+    found = []
+    for resources in (path / "resources", path / "app" / "resources"):
+        for name in names:
+            candidate = resources / name
+            if candidate.is_file():
+                found.append(candidate)
+                break
     if len(found) != 1:
-        raise ValueError("Could not find one desktop resources/app.asar under the supplied path")
+        raise ValueError("Could not identify one desktop installation with webview.asar or app.asar under the supplied path")
     return found[0]

@@ -49,6 +49,8 @@ def synthetic_webp(color):
 
 class ArchiveTests(unittest.TestCase):
     def read(self, data, expected_hash=None):
+        if expected_hash is None:
+            expected_hash = hashlib.sha256(b"synthetic local asset").hexdigest()
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "app.asar"
             path.write_bytes(data)
@@ -82,16 +84,20 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fingerprint"):
             self.read(data, hashlib.sha256(b"unsupported synthetic sprite").hexdigest())
 
-    def test_named_entry_retains_precedence_and_unique_requirement(self):
+    def test_named_variants_require_one_matching_fingerprint(self):
         content = synthetic_webp("#28517a")
+        other = synthetic_webp("#8f6231")
         expected = hashlib.sha256(content).hexdigest()
         named = "null-signal-spritesheet-synthetic.webp"
-        data = archive_entries([(named, b"named but not compatible", {}), ("123abc.webp", content, {})])
-        self.assertEqual(self.read(data, expected), (named, b"named but not compatible"))
-        # A caller must still perform the existing fingerprint validation;
-        # fallback cannot silently substitute a different image for a named one.
-        data = archive_entries([(named, content, {}), ("null-signal-spritesheet-other.webp", content, {})])
-        with self.assertRaisesRegex(ValueError, "exactly one"):
+        variant = "null-signal-spritesheet-other.webp"
+        # Named candidates remain authoritative when they exist.
+        data = archive_entries([(variant, other, {}), (named, content, {}), ("123abc.webp", content, {})])
+        self.assertEqual(self.read(data, expected), (named, content))
+        data = archive_entries([(named, other, {}), ("123abc.webp", content, {})])
+        with self.assertRaisesRegex(ValueError, "fingerprint"):
+            self.read(data, expected)
+        data = archive_entries([(named, content, {}), (variant, content, {})])
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
             self.read(data, expected)
 
     def test_duplicate_fingerprint_rejected(self):
@@ -151,6 +157,12 @@ class ArchiveTests(unittest.TestCase):
             # Windows temporary paths may use 8.3 names while resolve() returns
             # their long spelling. Assert file identity, not path spelling.
             self.assertTrue(asar.find_archive(root).samefile(target))
+            self.assertTrue(asar.find_archive(target).samefile(target))
+            split = resources / "webview.asar"
+            split.write_bytes(archive_bytes())
+            self.assertTrue(asar.find_archive(root).samefile(split))
+            self.assertTrue(asar.find_archive(resources.parent).samefile(split))
+            self.assertTrue(asar.find_archive(split).samefile(split))
             self.assertTrue(asar.find_archive(target).samefile(target))
             with self.assertRaises(ValueError):
                 asar.find_archive(resources)

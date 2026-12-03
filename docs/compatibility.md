@@ -11,6 +11,12 @@ The initial compatibility baseline is Codex desktop package **26.928.4866.0**. T
 
 Only one unambiguous visible pet is supported. Extreme perspective/glitch frames intentionally restore the original image. Other pets, macOS/Linux, ARM64, and headless/service sessions are outside the initial target.
 
+## v1.6.2 split Codex asset archive
+
+Codex desktop package **26.1123.12889.0** puts its pet assets in `resources/webview.asar`. Two WebP entries share the Null Signal filename prefix. The runtime and template generator select the unique entry that matches the supported SHA-256. Older packages can still use `resources/app.asar`. The template regenerated from the split archive matched the existing cache byte for byte.
+
+On Windows, the installed build recognized the live pet in that Codex package and restored the quota overlay. The upgrade retained the Windows startup choice and passed the single-instance check. Offline tests cover archive selection, one matching variant, missing matches, and duplicate matches.
+
 ## v1.6.1 API grant confirmation
 
 The tooltip uses a dated billing balance when one has been recorded for the current billing cycle. Cost estimation requires confirmation that the current grant has arrived. At rollover the display waits for a new check. Settings from 1.6.0 retain their grant amount, renewal day and key and start in the waiting state.

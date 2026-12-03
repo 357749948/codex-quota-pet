@@ -35,21 +35,28 @@ if (-not $SkipDependencyInstall) {
 & $venvPython -c "import importlib.metadata as m; expected={'numpy':'2.4.4','opencv-python-headless':'4.13.0.92','Pillow':'12.2.0'}; assert all(m.version(k)==v for k,v in expected.items()), 'Dependency version mismatch'"
 if ($LASTEXITCODE -ne 0) { throw 'Pinned dependencies are missing. Run without -SkipDependencyInstall.' }
 
+function Get-CodexAssetArchive([string]$AppDirectory) {
+    foreach ($name in @('webview.asar', 'app.asar')) {
+        $archive = Join-Path $AppDirectory "resources\$name"
+        if (Test-Path -LiteralPath $archive -PathType Leaf) { return $archive }
+    }
+}
+
 if (-not $CodexPath) {
     $candidates = @()
     # Some desktop releases retain the ChatGPT.exe process name.
     foreach ($process in @(Get-Process -Name Codex,ChatGPT -ErrorAction SilentlyContinue)) {
         try {
-            $candidate = Join-Path (Split-Path -Parent $process.Path) 'resources\app.asar'
-            if (Test-Path -LiteralPath $candidate) { $candidates += $candidate }
+            $candidate = Get-CodexAssetArchive (Split-Path -Parent $process.Path)
+            if ($candidate) { $candidates += $candidate }
         } catch { }
     }
     $candidates = @($candidates | Sort-Object -Unique)
     if ($candidates.Count -gt 1) { throw 'Multiple running Codex installations found. Select one with -CodexPath.' }
     if ($candidates.Count -eq 0) {
         foreach ($package in @(Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue)) {
-            $candidate = Join-Path $package.InstallLocation 'app\resources\app.asar'
-            if (Test-Path -LiteralPath $candidate) { $candidates += $candidate }
+            $candidate = Get-CodexAssetArchive (Join-Path $package.InstallLocation 'app')
+            if ($candidate) { $candidates += $candidate }
         }
         $candidates = @($candidates | Sort-Object -Unique)
     }

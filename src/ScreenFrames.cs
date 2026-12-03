@@ -68,8 +68,8 @@ namespace CodexQuotaPet
                 {
                     string executable;
                     using (Process process = Process.GetProcessById(processId)) executable = process.MainModule.FileName;
-                    string archive = Path.Combine(Path.GetDirectoryName(executable), "resources", "app.asar");
-                    FileInfo info = new FileInfo(archive);
+                    FileInfo info = FindArchive(executable);
+                    string archive = info.FullName;
                     if (!info.Exists) { Clear("找不到当前 Codex 的宠物素材"); return false; }
                     if (!CanRetryArchive(archive, info.Length, info.LastWriteTimeUtc.Ticks, now))
                     { Clear(_archiveFailureStatus); return false; }
@@ -80,17 +80,9 @@ namespace CodexQuotaPet
                         _sourceHash = null;
                         try
                         {
-                            byte[] content;
                             using (FileStream stream = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                                content = ReadSprite(stream);
-                            string hash = Sha256(content);
-                            if (hash != SupportedHash)
-                            {
-                                RememberArchiveFailure(archive, info.Length, info.LastWriteTimeUtc.Ticks, now,
-                                    "当前宠物素材尚未适配，请等待兼容性更新");
-                                return false;
-                            }
-                            _sourceHash = hash;
+                                ReadSprite(stream);
+                            _sourceHash = SupportedHash;
                         }
                         catch (Exception)
                         {
@@ -104,7 +96,6 @@ namespace CodexQuotaPet
                         _failedArchivePath = null;
                         _archiveFailureStatus = null;
                     }
-                    if (_sourceHash != SupportedHash) { Clear("当前宠物素材尚未适配，请等待兼容性更新"); return false; }
                     string cache = Path.Combine(CacheDirectory, "templates-" + _sourceHash + ".json");
                     FileInfo cacheInfo = new FileInfo(cache);
                     if (!cacheInfo.Exists) { Clear("模板缺失：请运行 prepare-templates.ps1"); return false; }
@@ -133,6 +124,13 @@ namespace CodexQuotaPet
                     return false;
                 }
             }
+        }
+
+        private static FileInfo FindArchive(string executable)
+        {
+            string resources = Path.Combine(Path.GetDirectoryName(executable), "resources");
+            var webview = new FileInfo(Path.Combine(resources, "webview.asar"));
+            return webview.Exists ? webview : new FileInfo(Path.Combine(resources, "app.asar"));
         }
 
         private static bool CanRetryArchive(string path, long length, long stamp, DateTime now)
@@ -260,24 +258,24 @@ namespace CodexQuotaPet
                 var webview = Map(Map(header["files"])["webview"]);
                 var assets = Map(Map(webview["files"])["assets"]);
                 var files = Map(assets["files"]);
-                IDictionary<string, object> asset = null;
+                var named = new Dictionary<string, object>();
                 foreach (var pair in files)
                 {
-                    if (!pair.Key.StartsWith("null-signal-spritesheet-", StringComparison.Ordinal) || !pair.Key.EndsWith(".webp", StringComparison.Ordinal)) continue;
-                    if (asset != null) throw new InvalidDataException("Ambiguous sprite");
-                    asset = Map(pair.Value);
+                    if (pair.Key.StartsWith("null-signal-spritesheet-", StringComparison.Ordinal) &&
+                        pair.Key.EndsWith(".webp", StringComparison.Ordinal))
+                        named.Add(pair.Key, pair.Value);
                 }
-                // Keep the legacy named path strict and unique. Only releases
-                // without that name use bounded content-based discovery.
-                if (asset != null) return ReadAsset(reader, AssetRange(asset, headerSize, stream.Length));
+                // Several sizes can share the Null Signal filename prefix.
+                // Require one exact fingerprint within the named set, or scan
+                // the assets directory when the package uses hashed names.
+                bool scanAll = named.Count == 0;
                 var candidates = new List<AsarAssetRange>();
                 long totalBytes = 0;
-                foreach (var pair in files)
+                foreach (var pair in scanAll ? files : named)
                 {
                     if (!pair.Key.EndsWith(".webp", StringComparison.Ordinal)) continue;
                     IDictionary<string, object> candidate = Map(pair.Value);
-                    if (candidate.ContainsKey("link") || candidate.ContainsKey("files") ||
-                        (candidate.ContainsKey("unpacked") && !Object.Equals(candidate["unpacked"], false))) continue;
+                    if (scanAll && !IsPackedAsset(candidate)) continue;
                     if (candidates.Count >= MaxSpriteCandidates) throw new InvalidDataException("Too many sprite candidates");
                     AsarAssetRange range = AssetRange(candidate, headerSize, stream.Length);
                     totalBytes += range.Length;
@@ -298,11 +296,16 @@ namespace CodexQuotaPet
         }
 
         private sealed class AsarAssetRange { public long Offset; public int Length; }
+        private static bool IsPackedAsset(IDictionary<string, object> asset)
+        {
+            object unpacked;
+            return !asset.ContainsKey("link") && !asset.ContainsKey("files") &&
+                (!asset.TryGetValue("unpacked", out unpacked) || Object.Equals(unpacked, false));
+        }
+
         private static AsarAssetRange AssetRange(IDictionary<string, object> asset, uint headerSize, long archiveLength)
         {
-            if (asset.ContainsKey("link") || asset.ContainsKey("files") ||
-                (asset.ContainsKey("unpacked") && !Object.Equals(asset["unpacked"], false)))
-                throw new InvalidDataException("Sprite must be a packed regular entry");
+            if (!IsPackedAsset(asset)) throw new InvalidDataException("Sprite must be a packed regular entry");
             int length = Number(asset["size"], 1, 8 * 1024 * 1024);
             long offset;
             if (!(asset["offset"] is string) || !Int64.TryParse((string)asset["offset"], NumberStyles.None, CultureInfo.InvariantCulture, out offset) || offset < 0)
@@ -361,8 +364,15 @@ namespace CodexQuotaPet
             files["abcdef123456.webp"] = SyntheticAsset(payload.Length, "0");
             using (MemoryStream archive = SyntheticArchive(files, payload))
                 AsarAssert(Sha256(ReadSprite(archive, hash)) == hash, "legacy name takes precedence over anonymous entries");
+            files["null-signal-spritesheet-second.webp"] = SyntheticAsset(payload.Length - 1, "0");
+            using (MemoryStream archive = SyntheticArchive(files, payload))
+                AsarAssert(Sha256(ReadSprite(archive, hash)) == hash, "selects supported sprite among multiple named variants");
+            ExpectAssetFailure(files, payload, "unmatched-synthetic-fingerprint", "Supported sprite fingerprint missing");
             files["null-signal-spritesheet-second.webp"] = SyntheticAsset(payload.Length, "0");
-            ExpectAssetFailure(files, payload, hash, "Ambiguous sprite");
+            ExpectAssetFailure(files, payload, hash, "Ambiguous sprite fingerprint");
+            files["null-signal-spritesheet-test.webp"] = SyntheticAsset(payload.Length - 1, "0");
+            files["null-signal-spritesheet-second.webp"] = SyntheticAsset(payload.Length - 2, "0");
+            ExpectAssetFailure(files, payload, hash, "Supported sprite fingerprint missing");
             files.Remove("null-signal-spritesheet-second.webp");
             files.Remove("null-signal-spritesheet-test.webp");
             using (MemoryStream archive = SyntheticArchive(files, payload))
