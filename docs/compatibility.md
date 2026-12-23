@@ -3,13 +3,26 @@
 ## Supported target
 
 - Windows x64 with .NET Framework 4.8 and an interactive unlocked desktop.
-- Codex desktop's **Null Signal** pet with the specific sprite fingerprint accepted by the generator.
+- Codex desktop's **Null Signal** pet with one of the verified sprite fingerprints below.
 - An independently available native Codex CLI signed in with a ChatGPT account.
 - Chinese tray/UI text and Beijing-time reset display.
 
-The initial compatibility baseline is Codex desktop package **26.928.4866.0**. The supported sprite's SHA-256 is `a816f7488c187ffe8b7f5d58319deb6cfa591f98c219ef06cbaf10d1f9f330db`. Template preparation checks the sprite fingerprint, not just the application version or pet name. A later package containing an identical supported asset may work; a changed asset fails closed until the generator and recognition behavior have been reviewed.
+The generator and runtime select a single verified sheet by SHA-256. Each version has a separate local cache.
+
+| Tested Codex desktop package | Sprite SHA-256 | Readable poses / total |
+| --- | --- | --- |
+| 26.928.4866.0 | `a816f7488c187ffe8b7f5d58319deb6cfa591f98c219ef06cbaf10d1f9f330db` | 46 / 74 |
+| 26.1218.5643.0 | `bd10db8a330e91f5797a8a2993a86ede5beff06c4de21aa9c7b62297c58f5c8c` | 52 / 74 |
 
 Only one unambiguous visible pet is supported. Extreme perspective/glitch frames intentionally restore the original image. Other pets, macOS/Linux, ARM64, and headless/service sessions are outside the initial target.
+
+## v1.6.3 updated Null Signal artwork
+
+Run `prepare-templates.ps1` after upgrading to the newer sheet. The matcher checks color error and correlation, then uses brightness consistency at the original sample positions to distinguish similar poses. It samples motion more frequently than idle frames.
+
+Local validation covered all 74 poses at 96, 160 and 192 pixels wide, previous-overlay feedback, consecutive transitions and flat backgrounds. The updated sheet passed 548 cases and the original sheet passed 512. These checks use local assets. Public tests use synthetic data.
+
+At 200% Windows scaling, the updated build displayed the live percentage and hover details. During rapid jumps the percentage can briefly lag behind the moving face and expose part of the original lettering. The backed-up upgrade preserved the login startup preference and passed the duplicate launch check.
 
 ## v1.6.2 split Codex asset archive
 

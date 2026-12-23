@@ -30,7 +30,12 @@ namespace CodexQuotaPet
     {
         public const int FrameWidth = 192, FrameHeight = 208;
         private const string GeneratorVersion = "1.0.0";
-        private const string SupportedHash = "a816f7488c187ffe8b7f5d58319deb6cfa591f98c219ef06cbaf10d1f9f330db";
+        // Each verified sheet has its own set of poses with readable screens.
+        private static readonly Dictionary<string, int> SupportedPoseCounts = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            { "a816f7488c187ffe8b7f5d58319deb6cfa591f98c219ef06cbaf10d1f9f330db", 46 },
+            { "bd10db8a330e91f5797a8a2993a86ede5beff06c4de21aa9c7b62297c58f5c8c", 52 }
+        };
         private const int MaxJsonBytes = 4 * 1024 * 1024;
         private static readonly object Gate = new object();
         public static volatile ScreenFrame[] All = new ScreenFrame[0];
@@ -81,8 +86,7 @@ namespace CodexQuotaPet
                         try
                         {
                             using (FileStream stream = new FileStream(archive, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                                ReadSprite(stream);
-                            _sourceHash = SupportedHash;
+                                _sourceHash = ReadSpriteHash(stream, SupportedPoseCounts.Keys);
                         }
                         catch (Exception)
                         {
@@ -111,7 +115,8 @@ namespace CodexQuotaPet
                     ScreenFrame[] frames = ParseDocument(json, _sourceHash);
                     int supported = 0;
                     foreach (ScreenFrame frame in frames) if (frame.Supported) supported++;
-                    if (frames.Length != 74 || supported != 46) throw new InvalidDataException("Incomplete template");
+                    if (frames.Length != 74 || supported != SupportedPoseCounts[_sourceHash])
+                        throw new InvalidDataException("Incomplete template");
                     All = frames;
                     _cacheLength = cacheInfo.Length;
                     _cacheStamp = cacheInfo.LastWriteTimeUtc.Ticks;
@@ -241,11 +246,7 @@ namespace CodexQuotaPet
             return frames.ToArray();
         }
 
-        private static byte[] ReadSprite(Stream stream) { return ReadSprite(stream, SupportedHash); }
-
-        // expectedHash permits original synthetic test payloads. Production
-        // always supplies the unchanged supported artwork fingerprint above.
-        internal static byte[] ReadSprite(Stream stream, string expectedHash)
+        private static string ReadSpriteHash(Stream stream, ICollection<string> expectedHashes)
         {
             using (var reader = new BinaryReader(stream, Encoding.UTF8, true))
             {
@@ -282,13 +283,13 @@ namespace CodexQuotaPet
                     if (totalBytes > MaxSpriteScanBytes) throw new InvalidDataException("Sprite scan exceeds byte budget");
                     candidates.Add(range);
                 }
-                byte[] found = null;
+                string found = null;
                 foreach (AsarAssetRange range in candidates)
                 {
-                    byte[] content = ReadAsset(reader, range);
-                    if (!String.Equals(Sha256(content), expectedHash, StringComparison.Ordinal)) continue;
+                    string hash = Sha256(ReadAsset(reader, range));
+                    if (!expectedHashes.Contains(hash)) continue;
                     if (found != null) throw new InvalidDataException("Ambiguous sprite fingerprint");
-                    found = content;
+                    found = hash;
                 }
                 if (found == null) throw new InvalidDataException("Supported sprite fingerprint missing");
                 return found;
@@ -347,7 +348,7 @@ namespace CodexQuotaPet
             ExpectInvalid(delegate { ParseDocument(Serializer().Serialize(doc), "synthetic"); });
             frame["textRectangle"] = new int[] {65, 85, 50, 20}; samples[0][0] = FrameWidth;
             ExpectInvalid(delegate { ParseDocument(Serializer().Serialize(doc), "synthetic"); });
-            using (var empty = new MemoryStream(new byte[16])) ExpectInvalid(delegate { ReadSprite(empty); });
+            using (var empty = new MemoryStream(new byte[16])) ExpectInvalid(delegate { ReadSpriteHash(empty, SupportedPoseCounts.Keys); });
         }
 
         private static void RunAsarSelfTests()
@@ -356,17 +357,23 @@ namespace CodexQuotaPet
             // these are not images or samples from the installed Codex artwork.
             byte[] payload = new byte[] { 13, 29, 47, 71, 101 };
             string hash = Sha256(payload);
+            string otherHash = Sha256(new byte[] { 13, 29, 47, 71 });
+            string[] accepted = { otherHash, hash };
             var files = new Dictionary<string, object> {
                 { "null-signal-spritesheet-test.webp", SyntheticAsset(payload.Length, "0") }
             };
             using (MemoryStream archive = SyntheticArchive(files, payload))
-                AsarAssert(Sha256(ReadSprite(archive, hash)) == hash, "legacy sprite remains readable");
+                AsarAssert(ReadSpriteHash(archive, accepted) == hash, "use the cache for the matched fingerprint");
             files["abcdef123456.webp"] = SyntheticAsset(payload.Length, "0");
             using (MemoryStream archive = SyntheticArchive(files, payload))
-                AsarAssert(Sha256(ReadSprite(archive, hash)) == hash, "legacy name takes precedence over anonymous entries");
+                AsarAssert(ReadSpriteHash(archive, accepted) == hash, "legacy name takes precedence over anonymous entries");
             files["null-signal-spritesheet-second.webp"] = SyntheticAsset(payload.Length - 1, "0");
             using (MemoryStream archive = SyntheticArchive(files, payload))
-                AsarAssert(Sha256(ReadSprite(archive, hash)) == hash, "selects supported sprite among multiple named variants");
+                AsarAssert(ReadSpriteHash(archive, new[] { hash }) == hash, "selects supported sprite among multiple named variants");
+            using (MemoryStream archive = SyntheticArchive(files, payload))
+                AsarAssert(ReadSpriteHash(archive, new[] { otherHash }) == otherHash, "second named variant can match");
+            using (MemoryStream archive = SyntheticArchive(files, payload))
+                ExpectInvalid(delegate { ReadSpriteHash(archive, accepted); });
             ExpectAssetFailure(files, payload, "unmatched-synthetic-fingerprint", "Supported sprite fingerprint missing");
             files["null-signal-spritesheet-second.webp"] = SyntheticAsset(payload.Length, "0");
             ExpectAssetFailure(files, payload, hash, "Ambiguous sprite fingerprint");
@@ -376,7 +383,7 @@ namespace CodexQuotaPet
             files.Remove("null-signal-spritesheet-second.webp");
             files.Remove("null-signal-spritesheet-test.webp");
             using (MemoryStream archive = SyntheticArchive(files, payload))
-                AsarAssert(Sha256(ReadSprite(archive, hash)) == hash, "anonymous asset matches exact supported content");
+                AsarAssert(ReadSpriteHash(archive, accepted) == hash, "anonymous asset matches exact supported content");
             ExpectAssetFailure(files, payload, "unmatched-synthetic-fingerprint", "Supported sprite fingerprint missing");
             files["fedcba654321.webp"] = SyntheticAsset(payload.Length, "0");
             ExpectAssetFailure(files, payload, hash, "Ambiguous sprite fingerprint");
@@ -393,7 +400,7 @@ namespace CodexQuotaPet
                 skipped[kind] = kind == "unpacked" ? (object)true : kind == "link" ? (object)"another.webp" : new Dictionary<string, object>();
                 files["skip-" + kind + ".webp"] = skipped;
                 using (MemoryStream archive = SyntheticArchive(files, payload))
-                    AsarAssert(Sha256(ReadSprite(archive, hash)) == hash, "anonymous non-regular entries are skipped");
+                    AsarAssert(ReadSpriteHash(archive, accepted) == hash, "anonymous non-regular entries are skipped");
                 files["null-signal-spritesheet-test.webp"] = skipped;
                 ExpectAssetFailure(files, payload, hash, "Sprite must be a packed regular entry");
                 files.Remove("null-signal-spritesheet-test.webp");
@@ -461,7 +468,7 @@ namespace CodexQuotaPet
         {
             using (MemoryStream archive = SyntheticArchive(files, payload))
             {
-                try { ReadSprite(archive, hash); }
+                try { ReadSpriteHash(archive, new[] { hash }); }
                 catch (InvalidDataException error)
                 {
                     if (error.Message == expected) return;

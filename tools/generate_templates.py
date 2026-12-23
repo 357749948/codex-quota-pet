@@ -17,8 +17,11 @@ from asar import find_archive, read_sprite
 W, H = 192, 208
 SCHEMA_VERSION = 1
 GENERATOR_VERSION = "1.0.0"
-# Fingerprints identify compatible local assets; no artwork or sampled pixels.
-SUPPORTED_SHA256 = {"a816f7488c187ffe8b7f5d58319deb6cfa591f98c219ef06cbaf10d1f9f330db"}
+# Each supported atlas has its own expected number of readable screens.
+SUPPORTED_SHA256 = {
+    "a816f7488c187ffe8b7f5d58319deb6cfa591f98c219ef06cbaf10d1f9f330db": 46,
+    "bd10db8a330e91f5797a8a2993a86ede5beff06c4de21aa9c7b62297c58f5c8c": 52,
+}
 
 
 def runs(mask):
@@ -168,7 +171,7 @@ def make_document(content):
             raise ValueError("Unsupported sprite dimensions")
         image = np.array(source.convert("RGBA"))
     frames = build_frames(image)
-    if len(frames) != 74 or sum(frame["supported"] for frame in frames) != 46:
+    if len(frames) != 74 or sum(frame["supported"] for frame in frames) != SUPPORTED_SHA256[fingerprint]:
         raise ValueError("Template validation failed: unexpected supported frame count")
     return dict(schemaVersion=SCHEMA_VERSION, generatorVersion=GENERATOR_VERSION,
                 spriteSha256=fingerprint, frameWidth=W, frameHeight=H, frames=frames)
@@ -199,7 +202,7 @@ def main():
     parser.add_argument("--codex-path", required=True, help="Desktop install directory, executable, webview.asar or app.asar")
     args = parser.parse_args()
     try:
-        _, content = read_sprite(find_archive(args.codex_path), expected_hash=next(iter(SUPPORTED_SHA256)))
+        _, content = read_sprite(find_archive(args.codex_path), expected_hash=SUPPORTED_SHA256.keys())
         document = make_document(content)
         destination = write_cache(document)
         print("Local templates ready: %d frames, %d supported; %s" %

@@ -38,8 +38,15 @@ def _read_entry(stream, absolute, size):
 
 
 def read_sprite(archive, expected_hash):
-    if (not isinstance(expected_hash, str) or len(expected_hash) != 64 or
-            any(character not in "0123456789abcdef" for character in expected_hash)):
+    """Match one packed sprite across all accepted SHA-256 fingerprints."""
+    if isinstance(expected_hash, str):
+        expected_hash = (expected_hash,)
+    try:
+        hashes = frozenset(expected_hash)
+    except TypeError as error:
+        raise ValueError("Invalid expected sprite fingerprint") from error
+    if not hashes or any(not isinstance(digest, str) or len(digest) != 64 or
+                         any(c not in "0123456789abcdef" for c in digest) for digest in hashes):
         raise ValueError("Invalid expected sprite fingerprint")
     archive = Path(archive)
     with archive.open("rb") as stream:
@@ -77,7 +84,7 @@ def read_sprite(archive, expected_hash):
         matched = None
         for name, absolute, size in candidates:
             content = _read_entry(stream, absolute, size)
-            if hashlib.sha256(content).hexdigest() != expected_hash:
+            if hashlib.sha256(content).hexdigest() not in hashes:
                 continue
             if matched is not None:
                 raise ValueError("Ambiguous compatible Null Signal sprite")

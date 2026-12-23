@@ -4,7 +4,7 @@
 
 在 Codex 的 **Null Signal** 宠物脸部屏幕中显示剩余额度，用清晰的大字百分比覆盖原来的文字。显示层跟随宠物，鼠标可穿透，窗口按不激活、不获取键盘焦点的方式创建；难以可靠识别的动画帧会恢复原画面。实际验证范围见[兼容性记录](docs/compatibility.md)。
 
-这是非 OpenAI 官方项目，与 OpenAI 无隶属或背书关系。当前 `main` 源码版本为 **1.6.2**，兼容新版 Codex 的宠物素材包，可在悬浮提示中查看 API 额度、Codex 额度余额、周期重置时间、可用重置次数及逐条到期时间。每分钟刷新 Codex 数据。最新功能需从 `main` 构建。[v1.2.0 源码发布](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0)
+这是非 OpenAI 官方项目，与 OpenAI 无隶属或背书关系。当前 `main` 源码版本为 **1.6.3**，兼容新旧两版 Null Signal 机器人素材，可在悬浮提示中查看 API 额度、Codex 额度余额、周期重置时间、可用重置次数及逐条到期时间。每分钟刷新 Codex 数据。最新功能需从 `main` 构建。[v1.2.0 源码发布](https://github.com/357749948/codex-quota-pet/releases/tag/v1.2.0)
 
 ## 实际效果
 
@@ -31,7 +31,7 @@
 
 ## 从源码运行
 
-克隆仓库的 `main` 分支或下载该分支的源码归档可构建 1.6.2。在仓库根目录打开 PowerShell。以下命令的 `ExecutionPolicy Bypass` 仅在该次 PowerShell 进程中生效。
+克隆仓库的 `main` 分支或下载该分支的源码归档可构建 1.6.3。在仓库根目录打开 PowerShell。以下命令的 `ExecutionPolicy Bypass` 仅在该次 PowerShell 进程中生效。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
@@ -105,11 +105,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Uninstall.ps1
 
 ## 模板与更新
 
-识别模板仅在本机生成，缓存位于 `%LOCALAPPDATA%\CodexQuotaPetData\cache`。模板包含素材指纹、生成器版本和格式版本。当前只支持已验证的 Null Signal 素材指纹；**相同宠物名称并不意味着任意 Codex 版本都兼容**。
+识别模板仅在本机生成，缓存位于 `%LOCALAPPDATA%\CodexQuotaPetData\cache`。模板包含素材指纹、生成器版本和格式版本。1.6.3 支持两版已验证的 Null Signal 素材，分别使用对应的本机模板。
 
 程序和模板生成器优先在 `webview.asar` 中定位素材，旧版使用 `app.asar`。它们先检查 Null Signal 的命名素材，找不到命名素材时再在有限范围内检查其他 WebP。只有唯一匹配已支持的 SHA-256 才能使用对应模板。若素材内容未变，现有模板仍可使用。
 
-Codex 更新后若提示模板缺失或不匹配，重新执行 `prepare-templates.ps1`。显示层会自动重新读取缓存，也可以退出后重启。如果生成器提示素材未支持，需要等待兼容性更新；不要强行修改指纹或继续使用旧模板。
+从旧版升级到 1.6.3 后，或 Codex 更新后提示模板缺失时，重新执行 `prepare-templates.ps1`。显示层会自动重新读取缓存，也可以退出后重启。如果生成器提示素材未支持，需要等待兼容性更新；不要强行修改指纹或继续使用旧模板。
 
 本项目只对自己编写的代码和文档提供 [MIT 许可](LICENSE)，不为截图中的 Codex 界面、宠物美术、原素材或本机派生数据授予再分发许可。请不要上传本机模板、提取的素材或带有原画的测试附件。文档效果截图与运行时素材分开管理，详见[依赖与素材说明](docs/third-party-notices.md)。
 

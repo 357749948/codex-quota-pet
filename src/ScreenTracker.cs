@@ -22,7 +22,8 @@ namespace CodexQuotaPet
     {
         private const int FrameWidth = 192;
         private const int FrameHeight = 208;
-        private const int IntervalMilliseconds = 50;
+        private const int IdleIntervalMilliseconds = 50;
+        private const int MotionIntervalMilliseconds = 16;
         private const double MaximumScore = 12.0;
         private readonly object _gate = new object();
         private readonly AutoResetEvent _wake = new AutoResetEvent(false);
@@ -164,7 +165,11 @@ namespace CodexQuotaPet
                         match = Hidden(anchor);
                     }
                     Publish(match, version);
-                    int wait = Math.Max(10, IntervalMilliseconds - (int)cycle.ElapsedMilliseconds);
+                    // The first sheet row is idle. The face moves rapidly in
+                    // the other rows, especially during the hover jump.
+                    int interval = match.Frame != null && match.Frame.Index >= 8
+                        ? MotionIntervalMilliseconds : IdleIntervalMilliseconds;
+                    int wait = Math.Max(10, interval - (int)cycle.ElapsedMilliseconds);
                     _wake.WaitOne(wait);
                 }
             }
@@ -189,18 +194,25 @@ namespace CodexQuotaPet
 
             bool[] previousMask = BuildPreviousMask(previousFrame, previousAnchor);
             double bestScore = Double.MaxValue;
+            double bestCenterVariance = Double.MaxValue;
             ScreenFrame best = null;
             foreach (ScreenFrame frame in ScreenFrames.All)
             {
                 if (frame == null || frame.Samples == null || frame.Samples.Length == 0) continue;
                 int count = 0, bad = 0;
                 double total = 0;
+                double centerSum = 0, centerSquares = 0;
                 double expectedSum = 0, observedSum = 0, expectedSquares = 0, observedSquares = 0, productSum = 0;
                 foreach (ScreenSample sample in frame.Samples)
                 {
                     int x = Math.Min(width - 1, Math.Max(0, (int)Math.Floor((sample.X + .5) * width / FrameWidth)));
                     int y = Math.Min(height - 1, Math.Max(0, (int)Math.Floor((sample.Y + .5) * height / FrameHeight)));
                     if (ExcludedByPreviousMask(previousMask, x, y, width, height, anchor, previousAnchor)) continue;
+                    int center = (stride < 0 ? height - 1 - y : y) * Math.Abs(stride) + x * 4;
+                    double centerError = (bgra[center] + bgra[center + 1] + bgra[center + 2] -
+                        sample.R - sample.G - sample.B) / 3.0;
+                    centerSum += centerError;
+                    centerSquares += centerError * centerError;
                     int minimum = Int32.MaxValue;
                     double observedLight = 0;
                     // A one-pixel neighborhood accommodates fractional browser scaling
@@ -249,9 +261,24 @@ namespace CodexQuotaPet
                     if (observedVariance < expectedVariance * .12 || correlation < .35)
                         score = Math.Max(MaximumScore + 1, score);
                 }
-                if (score < bestScore) { bestScore = score; best = frame; }
+                if (score > MaximumScore)
+                {
+                    if (best == null) bestScore = Math.Min(bestScore, score);
+                    continue;
+                }
+                // At small scales, nearby poses may both match the 3x3 neighborhood.
+                // Prefer the pose with the most consistent error at the exact
+                // sample centers, allowing an overall shift in brightness.
+                double mean = centerSum / count;
+                double variance = Math.Max(0, centerSquares / count - mean * mean);
+                if (variance < bestCenterVariance || (variance == bestCenterVariance && score < bestScore))
+                {
+                    bestCenterVariance = variance;
+                    bestScore = score;
+                    best = frame;
+                }
             }
-            if (best == null || bestScore > MaximumScore) return Hidden(anchor, bestScore == Double.MaxValue ? 255 : bestScore);
+            if (best == null) return Hidden(anchor, bestScore == Double.MaxValue ? 255 : bestScore);
             return new ScreenMatch
             {
                 Visible = best.Supported,

@@ -100,6 +100,23 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
             self.read(data, expected)
 
+    def test_multiple_supported_versions_require_exactly_one_match(self):
+        older = synthetic_webp("#49776f")
+        newer = synthetic_webp("#996c72")
+        preview = synthetic_webp("#bab1c1")
+        allowed = {hashlib.sha256(content).hexdigest() for content in (older, newer)}
+        for prefix in ("null-signal-spritesheet-", ""):
+            name = prefix + "atlas.webp"
+            variant = prefix + "preview.webp"
+            for content in (older, newer):
+                data = archive_entries([(variant, preview, {}), (name, content, {})])
+                with self.subTest(name=name, digest=hashlib.sha256(content).hexdigest()):
+                    self.assertEqual(self.read(data, allowed), (name, content))
+            with self.assertRaisesRegex(ValueError, "Ambiguous"):
+                self.read(archive_entries([(variant, older, {}), (name, newer, {})]), allowed)
+            with self.assertRaisesRegex(ValueError, "fingerprint"):
+                self.read(archive_entries([(name, preview, {})]), allowed)
+
     def test_duplicate_fingerprint_rejected(self):
         content = synthetic_webp("#28517a")
         data = archive_entries([("111.webp", content, {}), ("222.webp", content, {})])
@@ -205,6 +222,19 @@ class GeneratorTests(unittest.TestCase):
             generator.build_frames(np.zeros((10, 10, 4), dtype=np.uint8))
         with self.assertRaisesRegex(ValueError, "fingerprint"):
             generator.make_document(b"Not an official or compatible asset")
+
+    def test_supported_frame_count_belongs_to_selected_version(self):
+        stream = io.BytesIO()
+        Image.new("RGBA", (1536, 2288), "#112233").save(stream, format="PNG")
+        content = stream.getvalue()
+        digest = hashlib.sha256(content).hexdigest()
+        frames = [{"supported": index < 52} for index in range(74)]
+        with mock.patch.object(generator, "SUPPORTED_SHA256", {digest: 52}), \
+                mock.patch.object(generator, "build_frames", return_value=frames):
+            self.assertEqual(generator.make_document(content)["spriteSha256"], digest)
+            generator.SUPPORTED_SHA256[digest] = 46
+            with self.assertRaisesRegex(ValueError, "frame count"):
+                generator.make_document(content)
 
     def test_synthetic_full_sheet(self):
         image = np.zeros((2288, 1536, 4), dtype=np.uint8)

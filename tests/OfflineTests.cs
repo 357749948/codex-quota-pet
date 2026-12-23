@@ -25,6 +25,7 @@ internal static class OfflineTests
             HoverTests.Run();
             ApiBudgetTests.Run();
             SyntheticMatcher();
+            DistinguishNearbyPoses();
             FontRendering();
             TooltipWindowTests.Run();
             MockProtocol(args[0], args[1]);
@@ -82,6 +83,37 @@ internal static class OfflineTests
         }
         finally { ScreenFrames.All = saved; }
         Console.WriteLine("PASS synthetic matcher at 5 scales; no installed artwork required");
+    }
+
+    private static void DistinguishNearbyPoses()
+    {
+        // At half scale a neighbor can be an exact color match for the wrong
+        // pose. The actual pose has a small uniform brightness shift.
+        var saved = ScreenFrames.All;
+        var wrong = SyntheticFrame();
+        var actual = SyntheticFrame();
+        actual.Supported = false;
+        const int width = 96, height = 104;
+        var pixels = new byte[width * height * 4];
+        for (int i = 0; i < actual.Samples.Length; i++)
+        {
+            ScreenSample s = actual.Samples[i];
+            int center = ((s.Y / 2) * width + s.X / 2) * 4;
+            pixels[center] = (byte)(s.B + 2);
+            pixels[center + 1] = (byte)(s.G + 2);
+            pixels[center + 2] = (byte)(s.R + 2);
+            var neighbor = wrong.Samples[i];
+            neighbor.R = neighbor.G = neighbor.B = (i % 2 == 0 ? 45 : 190);
+            pixels[center + 4] = pixels[center + 5] = pixels[center + 6] = (byte)neighbor.R;
+        }
+        try
+        {
+            ScreenFrames.All = new[] { wrong, actual };
+            var anchor = new PetAnchor { Visible = true, Width = width, Height = height, Dpi = 96 };
+            ScreenMatch match = ScreenTracker.MatchPixels(pixels, width, height, width * 4, anchor, null);
+            Require(match.Frame == actual && !match.Visible, "a neighboring pose cannot expose digits on an unsupported frame");
+        }
+        finally { ScreenFrames.All = saved; }
     }
 
     private static void FontRendering()
